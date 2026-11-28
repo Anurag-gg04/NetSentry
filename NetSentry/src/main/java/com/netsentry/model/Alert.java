@@ -9,6 +9,10 @@ public class Alert {
     public String severity;
     public String srcIp;
     public String dstIp;
+    public Integer srcPort;
+    public Integer dstPort;
+    public String protocol;
+    public int matchedRecords;
     public String detectionTimestamp;
     public String windowStart;
     public String windowEnd;

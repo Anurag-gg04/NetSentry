@@ -27,6 +27,7 @@ public class FailedConnectionsRule implements DetectionRule {
             List<FlowRecord> g = entry.getValue();
             int left = 0, max = 0;
             Instant bestStart = g.get(0).eventTime, bestEnd = bestStart;
+            FlowRecord bestEvidence = g.get(0);
             for (int right = 0; right < g.size(); right++) {
                 while (left <= right && Duration.between(g.get(left).eventTime, g.get(right).eventTime).compareTo(Duration.ofSeconds(s.windowSeconds)) > 0) left++;
                 int count = right - left + 1;
@@ -34,11 +35,15 @@ public class FailedConnectionsRule implements DetectionRule {
                     max = count;
                     bestStart = g.get(left).eventTime;
                     bestEnd = g.get(right).eventTime;
+                    bestEvidence = g.get(left);
                 }
             }
             if (max >= s.threshold) {
                 String[] pair = entry.getKey().split("->", 2);
-                out.add(RuleSupport.alert(name(), s.severity, pair[0], pair[1], bestStart, bestEnd, max, s.threshold, "failed connection attempts", "Observed " + max + " FAILED connection records from the source to this target inside " + s.windowSeconds + " seconds. Failed connections can also result from misconfiguration or temporary outages.", List.of("Inspect authentication and service logs for related failures.", "Check for a recent deployment, network change, or expired credentials.", "Escalate or rate-limit only if the activity is unrecognized and corroborated.")));
+                Alert alert = RuleSupport.alert(name(), s.severity, pair[0], pair[1], bestStart, bestEnd, max, s.threshold, "failed connection attempts", "Observed " + max + " FAILED connection records from the source to this target inside " + s.windowSeconds + " seconds. Failed connections can also result from misconfiguration or temporary outages.", List.of("Inspect authentication and service logs for related failures.", "Check for a recent deployment, network change, or expired credentials.", "Escalate or rate-limit only if the activity is unrecognized and corroborated."));
+                alert.matchedRecords = max;
+                alert.srcPort = bestEvidence.srcPort; alert.dstPort = bestEvidence.dstPort; alert.protocol = bestEvidence.protocol;
+                out.add(alert);
             }
         }
         return out;

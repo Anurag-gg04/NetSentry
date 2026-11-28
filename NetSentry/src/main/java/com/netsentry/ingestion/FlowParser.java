@@ -34,6 +34,7 @@ public class FlowParser {
         if (bytes.length == 0) throw new IOException("Input file is empty");
         if (bytes.length > MAX_FILE_BYTES) throw new IOException("Input exceeds the 10 MiB upload limit");
         String text = new String(bytes, StandardCharsets.UTF_8);
+        if (!text.isEmpty() && text.charAt(0) == '\uFEFF') text = text.substring(1);
         String lower = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".json")) return parseJson(text);
         if (lower.endsWith(".csv")) return parseCsv(text);
@@ -136,10 +137,12 @@ public class FlowParser {
             }
         }
         r.timestamp = r.eventTime.toString();
-        if (!IpValidator.isValid(r.srcIp)) throw new IllegalArgumentException("invalid srcIp: " + r.srcIp);
-        if (!IpValidator.isValid(r.dstIp)) throw new IllegalArgumentException("invalid dstIp: " + r.dstIp);
-        r.srcIp = r.srcIp.trim();
-        r.dstIp = r.dstIp.trim();
+        String canonicalSource = IpValidator.canonicalize(r.srcIp);
+        String canonicalDestination = IpValidator.canonicalize(r.dstIp);
+        if (canonicalSource == null) throw new IllegalArgumentException("invalid srcIp: " + r.srcIp);
+        if (canonicalDestination == null) throw new IllegalArgumentException("invalid dstIp: " + r.dstIp);
+        r.srcIp = canonicalSource;
+        r.dstIp = canonicalDestination;
         if (r.srcPort != null && (r.srcPort < 0 || r.srcPort > 65535)) throw new IllegalArgumentException("srcPort must be in 0..65535");
         if (r.dstPort == null || r.dstPort < 0 || r.dstPort > 65535) throw new IllegalArgumentException("dstPort is required and must be in 0..65535");
         if (r.packets == null) r.packets = 0L;

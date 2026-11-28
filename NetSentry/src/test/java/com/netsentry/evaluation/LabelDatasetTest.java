@@ -26,5 +26,8 @@ class LabelDatasetTest {
         Path duplicate = temp.resolve("duplicate.csv");
         Files.writeString(duplicate, "srcIp,label\n192.0.2.1,NORMAL\n192.0.2.1,SUSPICIOUS\n");
         assertThrows(IOException.class, () -> LabelDataset.read(duplicate));
+        Path badIp = temp.resolve("bad-ip.csv");
+        Files.writeString(badIp, "srcIp,label\n999.1.1.1,SUSPICIOUS\n");
+        assertThrows(IOException.class, () -> LabelDataset.read(badIp));
     }
 }

@@ -1,55 +1,90 @@
-# API reference
+# NetSentry 2.0 API reference
 
-The API is served by the same process as the dashboard. The default base URL is `http://localhost:8080`. Responses are JSON unless an endpoint returns a CSV download or an empty response. Errors use an object with `status`, `code`, and `message` fields.
+Base URL by default: `http://127.0.0.1:8080`. JSON endpoints return `application/json`; exports return CSV or JSON. Successful report responses are the report data object. Errors use:
 
-## Analysis and reports
+```json
+{"success":false,"error":{"code":"VALIDATION_ERROR","message":"Invalid request"}}
+```
 
-| Method | Path | Behaviour |
+## Server security
+
+The default bind address is `127.0.0.1`. Set `NETSENTRY_HOST` to change it. The legacy `HOST` environment variable is a fallback for hosting environments. `PORT` or CLI `web --port` selects the listening port.
+
+When binding to a non-loopback address, the API is disabled (except health) until `NETSENTRY_API_TOKEN` is configured with at least 24 characters. If a token is configured, all API routes other than health require `Authorization: Bearer <token>`, even on loopback. The UI prompts for the token and stores it in tab-scoped session storage. Keep the secret in deployment configuration, not in source files. CORS is restricted to localhost origins and is not an authentication control.
+
+## Health and discovery
+
+| Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Returns the service status, version, and current timestamp. |
-| `GET` | `/api/stats` | Returns metrics and the traffic trend for the latest analysis. Before the first analysis, returns `status: "empty"`. |
-| `GET` | `/api/alerts` | Returns latest alerts. Optional query parameters: `severity`, `rule` (substring), and `ip` (substring). |
-| `GET` | `/api/rules` | Returns the active rule settings and allowlist. |
-| `GET` | `/api/samples` | Lists the bundled sample files and their descriptions. |
-| `POST` | `/api/analyze?filename=flows.csv` | Reads CSV or JSON from the raw request body. The filename extension selects the parser. |
-| `POST` | `/api/analyze/sample` | Accepts JSON such as `{"sample":"port-scan.csv"}`. Only names returned by `/api/samples` are accepted. |
-| `GET` | `/api/reports/latest` | Returns the latest full report, or `404` before an analysis. |
-| `GET` | `/api/reports/latest.csv` | Downloads the alert rows as CSV, or `404` before an analysis. |
-| `GET` | `/api/correlations` | Returns correlation groups calculated from the latest alerts. |
+| `GET` | `/api/health` | Unauthenticated health, version, bind host/port and whether API token protection is required. |
+| `GET` | `/api/samples` | List bundled synthetic sample names and metadata. |
+| `GET` | `/api/rules` | Current validated configuration. |
+| `PUT` | `/api/rules` | Validate and persist the complete rules configuration; changes apply to the next analysis. Requires JSON object. |
+| `POST` | `/api/rules/reset` | Restore and persist safe default settings. |
 
-An upload is limited to 10 MiB and 500,000 flow records. A valid request can still contain rejected rows; those rows are listed in the analysis result.
+Example rule update: send a full `RulesConfig` object returned by `GET /api/rules` with any desired fields modified. Unsupported/missing required configuration values and invalid IP/threshold/severity settings are rejected with `400`.
 
-## Analysis history
+## Analysis and investigation data
 
-- `GET /api/history` lists saved summaries, newest first.
-- `GET /api/history/{id}` reads one summary.
-- `DELETE /api/history/{id}` deletes one summary.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/stats` | Latest analysis counters, severity counts, traffic trend, byte totals and unique endpoint counts. |
+| `GET` | `/api/alerts` | Latest alerts. Optional query parameters: `severity`, `rule` substring and `ip` substring. |
+| `GET` | `/api/correlations` | Alert correlation groups for the latest report. |
+| `GET` | `/api/hosts` | Host summaries derived from all accepted flow records. Optional `ip` substring. |
+| `POST` | `/api/analyze?filename=flows.csv` | Raw CSV or JSON body. Extension in `filename` selects the parser. Content type must match CSV/JSON (or be `application/octet-stream`/`text/plain`). |
+| `POST` | `/api/analyze/sample` | JSON body such as `{"sample":"port-scan.csv"}`. Only a name returned by `/api/samples` is accepted. |
+| `GET` | `/api/reports/latest` | Full latest analysis result or `404` if no report exists. |
+| `GET` | `/api/reports/latest.csv` | Alert-only CSV export for the latest result. |
 
-Completed analyses are saved automatically as individual JSON files in `~/.netsentry/history` by default. Set `-Dnetsentry.dataDir=/path/to/data` to change the data root. A history record contains run metadata, counts, duration, and severity totals—not the original traffic records.
+Uploads are limited to 10 MiB and 500,000 flow records. A valid file may contain rejected rows; the analysis report includes rejection counts and validation messages.
+
+## Saved history and comparison
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/history` | Compact saved report list, newest first. |
+| `GET` | `/api/history/{id}` | Full saved `AnalysisResult` for the analysis ID. |
+| `GET` | `/api/history/compare?previousId={id}&currentId={id}` | Compare two saved report summaries. |
+| `GET` | `/api/history/{id}/export.json` | Full saved report JSON. |
+| `GET` | `/api/history/{id}/export.csv` | Alert-only CSV for a saved report. |
+| `DELETE` | `/api/history/{id}` | Delete one history index and matching full report. |
+
+The default data root is `~/.netsentry`. Override it with `NETSENTRY_DATA_DIR` or `-Dnetsentry.dataDir=...`. Compact metadata is saved under `history/`; complete reports are saved under `reports/`. Legacy compact-only records remain retrievable as summary objects, but their original alert detail is unavailable. Comparison metrics with missing legacy data are returned as unknown; percentage change is `null` when the previous value is zero or unavailable.
 
 ## Incident cases
 
-- `GET /api/incidents` lists saved cases.
-- `POST /api/incidents` creates a case from an alert in the latest analysis. Example body: `{"alertId":"<alert-id>","title":"Optional title"}`.
-- `PUT /api/incidents/{id}` updates fields. Example body: `{"status":"INVESTIGATING","assignedTo":"Analyst A","notes":"Reviewed the firewall logs."}`.
-- `DELETE /api/incidents/{id}` removes a case.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/incidents` | List persisted incident cases. |
+| `POST` | `/api/incidents` | Create a case from an alert in the latest analysis. |
+| `PUT` | `/api/incidents/{id}` | Update one case. |
+| `DELETE` | `/api/incidents/{id}` | Delete one case. |
 
-The allowed statuses are `OPEN`, `INVESTIGATING`, `RESOLVED`, and `FALSE_POSITIVE`. Case JSON files are stored in `~/.netsentry/incidents` by default, or in the `incidents` folder under the configured data root.
+Create example:
 
-## Alert correlations
-
-Correlation groups are recalculated from alerts in the latest analysis. NetSentry groups by source IP and a rolling 10-minute window, and only returns a group when at least two different detection rules are represented. Results include the related rule names, alert IDs, severity, first/last timestamps, and a suggested investigation step. A correlation is not a separate saved incident and is not proof of malicious activity.
-
-## Detection evaluation
-
-Run the CLI command:
-
-```bash
-java -jar target/netsentry.jar evaluate --input samples/mixed.csv --labels samples/mixed-ground-truth.csv
+```json
+{"alertId":"<alert-id>","title":"Review repeated failures"}
 ```
 
-The label file must be a CSV with `srcIp,label` columns. Labels are `SUSPICIOUS` or `NORMAL`. A source host is predicted suspicious if any alert names it as the source. Unlabelled hosts are not included in the metric calculations.
+Update example:
 
-## Local-only design
+```json
+{"status":"INVESTIGATING","assignedTo":"Analyst A","notes":"Checked the relevant service logs."}
+```
 
-The server binds to `127.0.0.1` by default and does not require an account. It accepts bundled sample names rather than arbitrary filesystem paths. The latest full report is stored in process memory and is cleared when the server stops. This is a single-user demo API, not a hardened multi-user service.
+Allowed statuses: `OPEN`, `INVESTIGATING`, `RESOLVED`, `FALSE_POSITIVE`. When changing a case to `RESOLVED`, include non-empty `resolutionDetails`. Status, assignment, note and resolution changes are added to a timestamped event timeline. Case JSON is stored under `~/.netsentry/incidents` by default.
+
+## Error codes and methods
+
+Known routes reject unsupported methods with `405 METHOD_NOT_ALLOWED` and an `Allow` header. Malformed JSON or invalid fields return `400`; missing resources return `404`; unsupported upload media types return `415`; bodies over 10 MiB return `413`; missing/invalid bearer tokens return `401`; non-loopback requests without a configured token receive `503 API_ACCESS_DISABLED`. Internal exceptions are logged by exception type only and return a generic `500 INTERNAL_ERROR` response.
+
+## Evaluation
+
+Evaluation is currently a CLI workflow rather than an API route:
+
+```powershell
+java -jar .\target\netsentry.jar evaluate --input .\samples\mixed.csv --labels .\samples\mixed-ground-truth.csv
+```
+
+The labelled CSV uses `srcIp,label` with `SUSPICIOUS` or `NORMAL`. Predictions are source IPs appearing in alerts. Metrics apply only to labelled hosts in that dataset; they should not be represented as general real-world accuracy.

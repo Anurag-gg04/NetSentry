@@ -29,7 +29,7 @@ public class PortScanRule implements DetectionRule {
         for (Map.Entry<String, List<FlowRecord>> entry : groups.entrySet()) {
             List<FlowRecord> group = entry.getValue();
             Map<Integer, Integer> portCounts = new HashMap<>();
-            int left = 0, maxPorts = 0;
+            int left = 0, maxPorts = 0, bestRecordCount = 0;
             Instant bestStart = group.get(0).eventTime, bestEnd = bestStart;
             for (int right = 0; right < group.size(); right++) {
                 FlowRecord current = group.get(right);
@@ -39,15 +39,19 @@ public class PortScanRule implements DetectionRule {
                     portCounts.computeIfPresent(p, (k, v) -> v == 1 ? null : v - 1);
                     left++;
                 }
-                if (portCounts.size() > maxPorts) {
+                int currentRecordCount = right - left + 1;
+                if (portCounts.size() > maxPorts || (portCounts.size() == maxPorts && currentRecordCount > bestRecordCount)) {
                     maxPorts = portCounts.size();
+                    bestRecordCount = currentRecordCount;
                     bestStart = group.get(left).eventTime;
                     bestEnd = current.eventTime;
                 }
             }
             if (maxPorts >= s.threshold) {
                 String[] pair = entry.getKey().split("->", 2);
-                alerts.add(RuleSupport.alert(name(), s.severity, pair[0], pair[1], bestStart, bestEnd, maxPorts, s.threshold, "distinct destination ports", "Source contacted " + maxPorts + " distinct destination ports on the same target within " + s.windowSeconds + " seconds. This pattern can indicate port discovery, but can also occur during legitimate service checks.", List.of("Confirm whether the source is an approved scanner or monitoring host.", "Review firewall and service logs for the target during the window.", "Apply rate limits or temporary blocks only after validating business impact.")));
+                Alert alert = RuleSupport.alert(name(), s.severity, pair[0], pair[1], bestStart, bestEnd, maxPorts, s.threshold, "distinct destination ports", "Source contacted " + maxPorts + " distinct destination ports on the same target within " + s.windowSeconds + " seconds. This pattern can indicate port discovery, but can also occur during legitimate service checks.", List.of("Confirm whether the source is an approved scanner or monitoring host.", "Review firewall and service logs for the target during the window.", "Apply rate limits or temporary blocks only after validating business impact."));
+                alert.matchedRecords = bestRecordCount;
+                alerts.add(alert);
             }
         }
         return alerts;

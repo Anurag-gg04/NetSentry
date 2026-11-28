@@ -79,7 +79,7 @@
           <div class="top-actions">
             <span class="local-only"
               ><span class="status-dot"></span> LOCAL ONLY</span
-            ><span class="version-label" id="version-label">v1.0.0</span>
+            ><span class="version-label" id="version-label">v2.0.0</span>
           </div>
         </header>
         <div class="page-wrap">
@@ -154,6 +154,31 @@
                 <div class="metric-foot" id="metric-duration-foot">
                   Processing time
                 </div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>Accepted records</span><span class="metric-icon green">✓</span></div>
+                <strong class="metric-value" id="metric-accepted">—</strong>
+                <div class="metric-foot">Validated flow rows</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>Critical alerts</span><span class="metric-icon red">‼</span></div>
+                <strong class="metric-value" id="metric-critical">—</strong>
+                <div class="metric-foot">Configured CRITICAL severity findings</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>High severity alerts</span><span class="metric-icon orange">!</span></div>
+                <strong class="metric-value" id="metric-high">—</strong>
+                <div class="metric-foot">Configured HIGH severity findings</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>Active incidents</span><span class="metric-icon red">▣</span></div>
+                <strong class="metric-value" id="metric-active-incidents">0</strong>
+                <div class="metric-foot">Open or investigating cases</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span>Observed endpoints</span><span class="metric-icon cyan">◎</span></div>
+                <strong class="metric-value" id="metric-endpoints">—</strong>
+                <div class="metric-foot">Unique source plus destination IPs</div>
               </article>
             </div>
             <div class="chart-grid">
@@ -375,6 +400,7 @@
                   ><span>Severity</span
                   ><select id="severity-filter">
                     <option value="">All severities</option>
+                    <option value="CRITICAL">Critical</option>
                     <option value="HIGH">High</option>
                     <option value="MEDIUM">Medium</option>
                     <option value="LOW">Low</option>
@@ -440,9 +466,8 @@
                 <p class="eyebrow">INVESTIGATION / ENTITY CONTEXT</p>
                 <h1 id="hosts-title">Host intelligence</h1>
                 <p class="muted">
-                  Summarize hosts that appear in alerts from the latest
-                  analysis. This is alert-derived context, not a full network
-                  inventory.
+                  Summaries are derived from every accepted flow record in the
+                  latest analysis—not only hosts that triggered an alert.
                 </p>
               </div>
               <button class="secondary-btn" id="refresh-hosts">
@@ -457,7 +482,7 @@
                 </div>
                 <strong class="metric-value" id="host-count">0</strong>
                 <div class="metric-foot">
-                  Unique source and destination IPs in alerts
+                  Unique source and destination IPs in accepted flows
                 </div>
               </article>
               <article class="metric-card">
@@ -467,7 +492,7 @@
                 </div>
                 <strong class="metric-value" id="host-source-count">0</strong>
                 <div class="metric-foot">
-                  Hosts that triggered detection rules
+                  Hosts observed as flow sources
                 </div>
               </article>
               <article class="metric-card">
@@ -479,7 +504,7 @@
                   >0</strong
                 >
                 <div class="metric-foot">
-                  Hosts appearing as alert destinations
+                  Hosts observed as flow destinations
                 </div>
               </article>
               <article class="metric-card">
@@ -495,7 +520,7 @@
               <div class="panel-heading">
                 <div>
                   <h2>Host activity summary</h2>
-                  <p class="muted">Select a host to see its alert evidence.</p>
+                  <p class="muted">Select a host to inspect traffic volume, protocols, ports and related alerts.</p>
                 </div>
                 <label class="filter-field"
                   ><span>Search host</span
@@ -511,15 +536,16 @@
                     <tr>
                       <th>Host IP</th>
                       <th>Role</th>
-                      <th>Alert count</th>
-                      <th>High</th>
-                      <th>Detection rules</th>
+                      <th>Flow endpoints</th>
+                      <th>Total bytes</th>
+                      <th>Alerts</th>
                       <th>Last observed</th>
+                      <th>Protocols</th>
                     </tr>
                   </thead>
                   <tbody id="hosts-table-body">
                     <tr>
-                      <td colspan="6" class="empty-cell">
+                      <td colspan="7" class="empty-cell">
                         Analyze a dataset to populate host intelligence.
                       </td>
                     </tr>
@@ -759,14 +785,19 @@
                   </p>
                 </div>
               </div>
-              <div id="allowlist-values" class="allowlist-values">
-                <span class="muted">Loading allowlist…</span>
+              <label class="field-label" for="allowlist-input">Allowlisted source IPs (comma-separated)</label>
+              <textarea id="allowlist-input" class="text-input notes-input" rows="2" placeholder="127.0.0.1, ::1"></textarea>
+              <div class="report-actions rules-actions">
+                <button class="primary-btn" id="save-rules">Save configuration</button>
+                <button class="secondary-btn" id="reset-rules">Reset defaults</button>
               </div>
-              <p class="helper-text">
-                Edit <code>config/rules.json</code> and restart NetSentry to
-                change configuration. Runtime editing is intentionally not
-                exposed by this demo.
-              </p>
+              <div class="muted" id="rules-save-status" role="status"></div>
+              <div class="api-token-settings">
+                <label class="field-label" for="api-token-input">API token (only when configured on the server)</label>
+                <input id="api-token-input" class="text-input" type="password" autocomplete="off" placeholder="Bearer token">
+                <button class="secondary-btn" id="save-api-token" type="button">Save token for this session</button>
+                <p class="helper-text">The token is kept in this browser tab session and is never written to project files. Set NETSENTRY_API_TOKEN on the server before enabling non-loopback write access.</p>
+              </div>
             </article>
             <article class="info-callout">
               <span>ⓘ</span>
@@ -792,7 +823,7 @@
                 <p class="eyebrow">OUTPUT / AUDIT TRAIL</p>
                 <h1 id="reports-title">Reports</h1>
                 <p class="muted">
-                  Review and download the most recent analysis result.
+                  Review latest output, browse saved analysis history and compare two runs.
                 </p>
               </div>
               <div class="report-actions">
@@ -814,6 +845,27 @@
               <div id="report-summary" class="report-placeholder">
                 No report is available yet. Run an analysis to generate one.
               </div>
+            </article>
+            <article class="panel history-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Saved analysis history</h2>
+                  <p class="muted">Reports persist across application restarts. Select two saved runs to compare captured metrics.</p>
+                </div>
+                <button class="secondary-btn" id="refresh-history">↻ Refresh history</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Analysis</th><th>Date</th><th>Records</th><th>Alerts</th><th>Duration</th><th>Export</th></tr></thead>
+                  <tbody id="history-table-body"><tr><td colspan="6" class="empty-cell">Loading saved history…</td></tr></tbody>
+                </table>
+              </div>
+              <div class="history-compare-controls">
+                <label class="filter-field"><span>Previous analysis</span><select class="select-field" id="history-previous"><option value="">Select previous run</option></select></label>
+                <label class="filter-field"><span>Current analysis</span><select class="select-field" id="history-current"><option value="">Select current run</option></select></label>
+                <button class="primary-btn" id="compare-history">Compare runs</button>
+              </div>
+              <div id="history-comparison" class="detail-empty" aria-live="polite">At least two saved reports are required for comparison.</div>
             </article>
             <article class="panel">
               <div class="panel-heading">
@@ -867,6 +919,7 @@
     <script src="/js/analysis.js" defer></script>
     <script src="/js/alerts.js" defer></script>
     <script src="/js/rules.js" defer></script>
+    <script src="/js/history.js" defer></script>
     <script src="/js/incidents.js" defer></script>
   </body>
 </html>

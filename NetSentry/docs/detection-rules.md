@@ -1,39 +1,65 @@
 # Detection rules
 
-Rules are enabled and tuned in `config/rules.json`. A rule reports patterns in flow records; it cannot determine intent by itself. Thresholds that work for the bundled samples may be too high or too low for a real environment.
+NetSentry runs seven configurable heuristics over validated flow records. Every alert reflects the supplied data and configured thresholds; none establishes malicious intent by itself. Source IPs in the allowlist are excluded from detection.
 
-## Port scan
+## Original rules
 
-For each source/destination pair, NetSentry sorts the records by time and uses a sliding window to count distinct destination ports. An alert is raised when the number of unique ports reaches the configured threshold.
+### Port Scan Detection
 
-**Default:** 10 unique ports in 60 seconds. Sorting dominates the work, so the time complexity is `O(n log n)` and auxiliary space is `O(n)`.
+For each source/destination IP pair, records are ordered by timestamp. A sliding time window tracks distinct destination ports. The rule alerts when the number of unique ports reaches `portScan.threshold`.
 
-## Connection burst
+Default: **10 distinct destination ports in 60 seconds**, severity `HIGH`.
 
-Records are grouped by source IP. A sliding time window tracks the largest number of flow records seen from that source. A busy client or load test can look like a burst.
+### Connection Burst Detection
 
-**Default:** 30 records in 60 seconds. Time complexity is `O(n log n)`; auxiliary space is `O(n)`.
+Records are grouped by source IP. A sliding window tracks the largest number of flow rows from that source. Destination is not assigned when the source connects to several targets.
 
-## Repeated failed connections
+Default: **30 records in 60 seconds**, severity `MEDIUM`.
 
-Only records with `connectionStatus` set to `FAILED` count toward this rule. They are grouped by source and destination, then counted inside a sliding window. `SUCCESS` and `UNKNOWN` records do not increase the count.
+### Repeated Failed Connections
 
-**Default:** 8 failures in 120 seconds. Time complexity is `O(n log n)`; auxiliary space is `O(n)`.
+Only records whose `connectionStatus` is `FAILED` are counted. They are grouped by source and destination, then counted in a sliding time window.
 
-## Traffic spike
+Default: **8 failed rows in 120 seconds**, severity `HIGH`.
 
-Records are grouped into epoch-aligned buckets. Each observed bucket is compared with the median count of the other observed, non-empty buckets. A candidate must meet both the absolute threshold and the configured baseline multiplier. Empty intervals between far-apart timestamps are not generated.
+### Traffic Spike Detection
 
-**Default:** at least 20 records and 2 times the baseline in 60-second buckets. With `n` records and `b` observed buckets, time complexity is `O(n + b log b)` and space complexity is `O(n + b)`.
+Records are grouped into epoch-aligned buckets using `trafficSpike.bucketSeconds`. Each observed non-empty bucket is compared with the median of the other observed buckets; absent time intervals are not synthesized as zero-flow buckets. Both `trafficSpike.threshold` and `baselineMultiplier` must be satisfied.
 
-## Host sweep
+Default: **at least 20 records and 2.0× the other-bucket median in 60-second buckets**, severity `MEDIUM`.
 
-For each source IP, NetSentry tracks the distinct destination IPs contacted within a sliding window. This may point to host discovery, but inventory scanners and monitoring tools can produce the same pattern.
+### Host Sweep Detection
 
-**Default:** 12 different destination hosts in 60 seconds. Time complexity is `O(n log n)`; auxiliary space is `O(n)`.
+For each source IP, a sliding time window tracks distinct destination IPs. Repeated connections to the same destination do not increase the distinct-host count.
 
-## Allowlist and deduplication
+Default: **12 distinct destination IPs in 60 seconds**, severity `MEDIUM`.
 
-Source addresses listed in `allowlist` are excluded from detection. Deduplication uses the rule name, source IP, destination IP, and configured time bucket as its key. If several alerts share that key, the one with the highest observed metric is kept.
+## Added rules
 
-Severity is a configured label (`HIGH`, `MEDIUM`, or `LOW`), not a likelihood that an attack occurred. Check related firewall, endpoint, authentication, and application logs before responding to a finding.
+### Periodic Beaconing Pattern
+
+The detector groups records by source IP, destination IP, source port, destination port and protocol. For each tuple it calculates timestamp intervals between consecutive observations that fall within the configured minimum and maximum interval bounds. It requires a minimum number of valid intervals, calculates their mean and coefficient of variation (standard deviation divided by mean), and alerts when the coefficient is no greater than the configured regularity limit.
+
+Default: at least **5 valid intervals**, each between **5 and 3,600 seconds**, with coefficient of variation **≤ 0.15**; severity `MEDIUM`.
+
+Alert language: **suspicious periodic communication pattern**. A stable polling interval may belong to monitoring, health checks, backups or other legitimate automation. This is not proof of command-and-control activity.
+
+### High-Volume Transfer Anomaly
+
+The detector groups byte-bearing records by source/destination IP pair, orders them by timestamp, and finds the largest aggregate byte total in a sliding time window. It requires a configured minimum record count and an absolute byte threshold. It does not calculate a relative baseline because the project has no independently defined historical baseline model for this rule.
+
+Default: **100 MiB**, at least **2 records**, within **300 seconds**; severity `HIGH`.
+
+Alert language: **unusually high-volume network transfer**. A legitimate backup, replication or data-movement job may cross the threshold. This is not proof of exfiltration.
+
+## Evidence fields
+
+Where present in the accepted flow records, alert evidence includes source/destination IP, source/destination port, protocol, time window, observed metric, configured threshold and matched record/interval count. Fields that do not exist in the flow input—such as DNS names, process IDs, user identities, payloads or geolocation—are not invented.
+
+## Deduplication and severity
+
+Deduplication keys are rule name, source IP, destination IP and configured time bucket. If multiple alerts share a key, the one with the largest observed metric is retained. A configured severity is only a prioritization label (`CRITICAL`, `HIGH`, `MEDIUM` or `LOW`); it is not a confidence score or probability.
+
+## Complexity notes
+
+The engine orders accepted records once. The original rules and the two added rules group records into per-key lists and then apply window-based scans; expected processing is dominated by sorting and the number of groups/records. The traffic-spike rule orders observed bucket counts for its median comparison. Runtime depends on record distribution and JVM/host characteristics; use the CLI benchmark on the target environment rather than relying on a universal throughput claim.

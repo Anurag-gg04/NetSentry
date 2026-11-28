@@ -17,6 +17,12 @@ class FlowParserTest {
         assertNotNull(result.records.get(0).eventTime);
     }
 
+    @Test void acceptsUtf8BomBeforeCsvHeader() throws Exception {
+        String csv = "\uFEFFtimestamp,srcIp,dstIp,dstPort\n2026-10-27T10:00:00Z,10.0.0.1,192.0.2.1,443\n";
+        ParseResult result = parser.parse(csv.getBytes(StandardCharsets.UTF_8), "flows.csv");
+        assertEquals(1, result.records.size());
+    }
+
     @Test void rejectsMalformedRowsButKeepsValidRows() throws Exception {
         String csv = "timestamp,srcIp,dstIp,srcPort,dstPort,protocol,packets,bytes,connectionStatus\n" + "2026-10-27T10:00:00Z,10.0.0.1,192.0.2.1,1234,443,TCP,2,120,SUCCESS\n" + "bad-date,999.0.0.1,192.0.2.1,abc,70000,FTP,-2,-4,FAILED\n";
         ParseResult result = parser.parse(csv.getBytes(StandardCharsets.UTF_8), "flows.csv");

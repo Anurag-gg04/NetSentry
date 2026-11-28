@@ -25,6 +25,10 @@
     document.getElementById("metric-duration-foot").textContent = result
       ? `${Number(result.recordsPerSecond || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} records/sec`
       : "Processing time";
+    document.getElementById("metric-accepted").textContent = result ? NS.fmt(result.acceptedRecords) : "—";
+    document.getElementById("metric-critical").textContent = result ? NS.fmt(result.severityCounts?.CRITICAL || 0) : "—";
+    document.getElementById("metric-high").textContent = result ? NS.fmt(result.severityCounts?.HIGH || 0) : "—";
+    document.getElementById("metric-endpoints").textContent = result ? NS.fmt((result.uniqueSourceIps || 0) + (result.uniqueDestinationIps || 0)) : "—";
     document.getElementById("last-analysis").textContent = result
       ? `Last run: ${NS.fmtDate(result.analysisTimestamp)} · ${result.datasetName}`
       : "No analysis performed";
@@ -111,10 +115,11 @@
   };
   NS.drawSeverity = function (counts) {
     const host = document.getElementById("severity-chart");
-    const high = Number(counts.HIGH || 0),
+    const critical = Number(counts.CRITICAL || 0),
+      high = Number(counts.HIGH || 0),
       med = Number(counts.MEDIUM || 0),
       low = Number(counts.LOW || 0),
-      total = high + med + low;
+      total = critical + high + med + low;
     host.replaceChildren();
     if (!total) {
       const empty = document.createElement("div");
@@ -125,9 +130,10 @@
     }
     const ring = document.createElement("div");
     ring.className = "severity-ring";
-    const highP = (high / total) * 100,
+    const criticalP = (critical / total) * 100,
+      highP = (high / total) * 100,
       medP = (med / total) * 100;
-    ring.style.background = `conic-gradient(var(--red) 0 ${highP}%, var(--orange) ${highP}% ${highP + medP}%, var(--green) ${highP + medP}% 100%)`;
+    ring.style.background = `conic-gradient(#bd4055 0 ${criticalP}%, var(--red) ${criticalP}% ${criticalP + highP}%, var(--orange) ${criticalP + highP}% ${criticalP + highP + medP}%, var(--green) ${criticalP + highP + medP}% 100%)`;
     ring.innerHTML = `<div class="severity-ring-label"><strong>${NS.fmt(total)}</strong><small>ALERTS</small></div>`;
     host.appendChild(ring);
   };
@@ -165,8 +171,12 @@
           NS.toast(e.message, true);
         }
       });
-    document.getElementById("download-csv").addEventListener("click", () => {
-      window.location.href = "/api/reports/latest.csv";
+    document.getElementById("download-csv").addEventListener("click", async () => {
+      try {
+        const csv = await NS.api("/api/reports/latest.csv");
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        const a = document.createElement("a"); a.href = url; a.download = "netsentry-alerts.csv"; a.click(); URL.revokeObjectURL(url);
+      } catch (error) { NS.toast(error.message, true); }
     });
     window.addEventListener("resize", () => {
       if (NS.result) NS.drawTrend(NS.result.trafficTrend || []);

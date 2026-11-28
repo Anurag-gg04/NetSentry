@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+**/.idea
+**/.vscode
+**/target
+**/.netsentry
+**/runtime-data
+**/*.log
+**/*.pcap
+**/*.pcapng
+**/*.pem
+**/*.key
+.env
+.env.*
+!.env.example

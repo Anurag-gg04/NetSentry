@@ -34,7 +34,10 @@ public class ConnectionBurstRule implements DetectionRule {
                     bestEnd = g.get(right).eventTime;
                 }
             }
-            if (max >= s.threshold) out.add(RuleSupport.alert(name(), s.severity, entry.getKey(), null, bestStart, bestEnd, max, s.threshold, "connection attempts", "Source generated " + max + " flow records in a " + s.windowSeconds + "-second window. A burst may reflect automation or a sudden legitimate workload.", List.of("Correlate the source with authentication and application logs.", "Check whether the burst matches a load test or scheduled job.", "Use upstream rate limiting if the traffic is unapproved.")));
+            if (max >= s.threshold) {
+                Alert alert = RuleSupport.alert(name(), s.severity, entry.getKey(), null, bestStart, bestEnd, max, s.threshold, "connection attempts", "Source generated " + max + " flow records in a " + s.windowSeconds + "-second window. A burst may reflect automation or a sudden legitimate workload.", List.of("Correlate the source with authentication and application logs.", "Check whether the burst matches a load test or scheduled job.", "Use upstream rate limiting if the traffic is unapproved."));
+                alert.matchedRecords = max; out.add(alert);
+            }
         }
         return out;
     }

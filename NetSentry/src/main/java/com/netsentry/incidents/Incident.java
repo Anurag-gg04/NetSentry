@@ -17,6 +17,8 @@ public class Incident {
     public String status;
     public String assignedTo;
     public String notes;
+    public String resolutionDetails;
+    public java.util.List<Event> timeline = new java.util.ArrayList<>();
     public String createdAt;
     public String updatedAt;
 
@@ -36,8 +38,18 @@ public class Incident {
         i.status = "OPEN";
         i.assignedTo = "Unassigned";
         i.notes = "";
+        i.resolutionDetails = "";
+        i.timeline.add(new Event("CREATED", Instant.now().toString(), "Incident created from alert " + alert.id));
         i.createdAt = Instant.now().toString();
         i.updatedAt = i.createdAt;
         return i;
+    }
+
+    public static class Event {
+        public String type;
+        public String timestamp;
+        public String detail;
+        public Event() { }
+        public Event(String type, String timestamp, String detail) { this.type = type; this.timestamp = timestamp; this.detail = detail; }
     }
 }

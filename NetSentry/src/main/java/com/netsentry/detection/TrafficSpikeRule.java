@@ -25,7 +25,9 @@ public class TrafficSpikeRule implements DetectionRule {
             long bucket = Math.floorDiv(r.eventTime.getEpochSecond(), s.bucketSeconds);
             buckets.computeIfAbsent(bucket, k -> new ArrayList<>()).add(r);
         }
-        if (buckets.isEmpty()) return List.of();
+        // A spike cannot be evaluated when the dataset contains only one observed bucket.
+        // Requiring at least one peer bucket prevents a zero-baseline false positive.
+        if (buckets.size() < 2) return List.of();
         // Baseline strategy: median count of the other observed (non-empty) buckets. This avoids
         // inventing zero-traffic intervals across arbitrarily large timestamp gaps.
         List<Long> sortedCounts = new ArrayList<>();
@@ -42,11 +44,14 @@ public class TrafficSpikeRule implements DetectionRule {
                 long totalBytes = 0;
                 for (FlowRecord r : entry.getValue()) {
                     bySource.merge(r.srcIp, 1, Integer::sum);
-                    totalBytes += r.bytes == null ? 0 : r.bytes;
+                    long bytes = r.bytes == null || r.bytes < 0 ? 0 : r.bytes;
+                    totalBytes = totalBytes > Long.MAX_VALUE - bytes ? Long.MAX_VALUE : totalBytes + bytes;
                 }
                 String topSource = bySource.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
                 Instant start = Instant.ofEpochSecond(entry.getKey() * s.bucketSeconds), end = Instant.ofEpochSecond((entry.getKey() + 1) * s.bucketSeconds - 1);
-                alerts.add(RuleSupport.alert(name(), s.severity, topSource, null, start, end, count, s.threshold, "bucket connection count", "Observed " + count + " flows in a " + s.bucketSeconds + "-second bucket versus a median of other observed buckets of " + baseline + " flows (multiplier " + s.baselineMultiplier + "). Total bucket bytes: " + totalBytes + ". A traffic spike is an anomaly signal, not proof of an attack.", List.of("Compare the interval with expected business traffic and scheduled jobs.", "Inspect top source IPs and byte counts in the source dataset.", "Check network, application, and deployment telemetry before taking action.")));
+                Alert alert = RuleSupport.alert(name(), s.severity, topSource, null, start, end, count, s.threshold, "bucket connection count", "Observed " + count + " flows in a " + s.bucketSeconds + "-second bucket versus a median of other observed buckets of " + baseline + " flows (multiplier " + s.baselineMultiplier + "). Total bucket bytes: " + totalBytes + ". A traffic spike is an anomaly signal, not proof of an attack.", List.of("Compare the interval with expected business traffic and scheduled jobs.", "Inspect top source IPs and byte counts in the source dataset.", "Check network, application, and deployment telemetry before taking action."));
+                alert.matchedRecords = entry.getValue().size();
+                alerts.add(alert);
             }
         }
         return alerts;

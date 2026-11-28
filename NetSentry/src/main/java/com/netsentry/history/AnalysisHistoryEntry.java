@@ -9,12 +9,17 @@ public class AnalysisHistoryEntry {
     public String id;
     public String timestamp;
     public String datasetName;
-    public long totalRecords;
-    public long acceptedRecords;
-    public long rejectedRecords;
-    public int alertCount;
-    public long durationMs;
-    public Map<String, Integer> severityCounts = new LinkedHashMap<>();
+    public Long totalRecords;
+    public Long acceptedRecords;
+    public Long rejectedRecords;
+    public Integer alertCount;
+    public Long durationMs;
+    /** Null when reading legacy metadata that did not persist severity distribution. */
+    public Map<String, Integer> severityCounts;
+    /** Null when reading legacy metadata that did not persist rule distribution. */
+    public Map<String, Integer> ruleCounts;
+    public Long uniqueSourceIps;
+    public Long uniqueDestinationIps;
 
     public AnalysisHistoryEntry() {
     }
@@ -29,7 +34,10 @@ public class AnalysisHistoryEntry {
         entry.rejectedRecords = result.rejectedRecords;
         entry.alertCount = result.alertCount;
         entry.durationMs = result.durationMs;
-        entry.severityCounts.putAll(result.severityCounts);
+        entry.severityCounts = result.severityCounts == null ? null : new LinkedHashMap<>(result.severityCounts);
+        entry.ruleCounts = result.ruleCounts == null ? null : new LinkedHashMap<>(result.ruleCounts);
+        entry.uniqueSourceIps = result.uniqueSourceIps;
+        entry.uniqueDestinationIps = result.uniqueDestinationIps;
         return entry;
     }
 }

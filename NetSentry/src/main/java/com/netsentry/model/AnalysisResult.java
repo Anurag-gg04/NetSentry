@@ -15,6 +15,11 @@ public class AnalysisResult {
     public long rejectedRecords;
     public double recordsPerSecond;
     public int alertCount;
+    public long uniqueSourceIps;
+    public long uniqueDestinationIps;
+    public long totalBytes;
+    public Map<String, Integer> ruleCounts = new LinkedHashMap<>();
+    public List<HostSummary> hosts = new ArrayList<>();
     public Map<String, Integer> severityCounts = new LinkedHashMap<>();
     public List<Alert> alerts = new ArrayList<>();
     public List<String> validationErrors = new ArrayList<>();

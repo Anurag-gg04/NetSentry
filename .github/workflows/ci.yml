@@ -1,0 +1,56 @@
+name: NetSentry CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Java 17 build, tests and dashboard syntax
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: NetSentry
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: NetSentry/pom.xml
+
+      - name: Set up Node.js for dashboard syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check dashboard JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find src/main/resources/web/js -type f -name '*.js' -print0)
+
+      - name: Compile, test and package
+        run: mvn -B -ntp clean verify
+
+      - name: Verify executable artifact
+        shell: bash
+        run: test -s target/netsentry.jar
+
+      - name: Upload executable JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: netsentry-java17
+          path: NetSentry/target/netsentry.jar
+          if-no-files-found: error
+          retention-days: 14

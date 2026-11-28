@@ -617,6 +617,10 @@ tbody tr:hover td {
   font-weight: 700;
   padding: 3px 6px;
 }
+.severity-pill.CRITICAL {
+  color: #ffb5c0;
+  background: #4b1e2b;
+}
 .severity-pill.HIGH {
   color: #ff8e9b;
   background: #3a2029;
@@ -1554,3 +1558,26 @@ tbody tr:hover td {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* NetSentry 2.0 configuration, history and investigation controls */
+.rules-actions { margin-top: 14px; justify-content: flex-start; }
+#allowlist-input { width: 100%; margin-top: 8px; }
+.api-token-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line, #263844); display: grid; gap: 10px; max-width: 560px; }
+.api-token-settings .text-input { width: 100%; }
+.rule-toggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--muted, #93a4ae); font-size: 12px; }
+.rule-toggle input { accent-color: var(--cyan, #4bc6d5); }
+.rule-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+.rule-values .filter-field { min-width: 0; }
+.rule-values .text-input, .rule-values .select-field { width: 100%; }
+.history-panel { margin-top: 22px; }
+.history-compare-controls { display: grid; grid-template-columns: minmax(180px,1fr) minmax(180px,1fr) auto; align-items: end; gap: 12px; margin-top: 18px; }
+.history-compare-controls .filter-field { min-width: 0; }
+#history-comparison { margin-top: 16px; }
+#history-comparison table { width: 100%; }
+#history-comparison .report-summary-grid { margin-top: 18px; }
+#history-comparison h3 { font-size: 14px; margin: 12px 0; }
+.incident-timeline ol { padding-left: 20px; }
+.incident-timeline li { margin: 10px 0; color: var(--muted, #93a4ae); }
+.incident-timeline li p { margin: 4px 0 0; color: var(--text, #d9e4ea); }
+@media (max-width: 760px) { .history-compare-controls { grid-template-columns: 1fr; } }

@@ -13,12 +13,17 @@ final class RuleSupport {
     private RuleSupport() {
     }
     static List<FlowRecord> sorted(List<FlowRecord> records) {
+        boolean ordered = true;
+        for (int i = 1; i < records.size(); i++) {
+            if (records.get(i - 1).eventTime.isAfter(records.get(i).eventTime)) { ordered = false; break; }
+        }
+        if (ordered) return records;
         List<FlowRecord> copy = new ArrayList<>(records);
         copy.sort(Comparator.comparing(r -> r.eventTime));
         return copy;
     }
     static boolean excluded(FlowRecord r, Set<String> allowlist) {
-        return allowlist.contains(r.srcIp.toLowerCase(java.util.Locale.ROOT));
+        return r.srcIp == null || (allowlist != null && allowlist.contains(r.srcIp.toLowerCase(java.util.Locale.ROOT)));
     }
     static String time(Instant instant) {
         return instant.toString();

@@ -52,7 +52,7 @@ public final class Main {
             case "evaluate" -> evaluate(args);
             case "history" -> history(args);
             case "version" ->
-                System.out.println("NetSentry " + ApiServer.VERSION + " | Java " + Runtime.version().feature());
+                System.out.println("NetSentry " + ApiServer.VERSION + " | Java 17 target | runtime " + Runtime.version().feature());
             case "help", "--help", "-h" -> help();
             default -> {
                 System.err.println("Unknown command: " + args[0]);
@@ -226,7 +226,7 @@ public final class Main {
     private static void history(String[] args) throws Exception {
         if (args.length < 2)
             throw new IllegalArgumentException(
-                    "history requires list, show <id>, delete <id>, or export <id> --output <file>");
+                    "history requires list, show <id>, compare <previous-id> <current-id>, delete <id>, or export <id> --output <file>");
         AnalysisHistoryService service = new AnalysisHistoryService();
         switch (args[1].toLowerCase(Locale.ROOT)) {
             case "list" -> {
@@ -236,8 +236,8 @@ public final class Main {
                     return;
                 }
                 for (AnalysisHistoryEntry e : entries)
-                    System.out.printf(Locale.ROOT, "%s | %s | %s | records=%d | alerts=%d | duration=%dms%n", e.id,
-                            e.timestamp, e.datasetName, e.acceptedRecords, e.alertCount, e.durationMs);
+                    System.out.printf(Locale.ROOT, "%s | %s | %s | records=%s | alerts=%s | duration=%sms%n", e.id,
+                            e.timestamp, e.datasetName, display(e.acceptedRecords), display(e.alertCount), display(e.durationMs));
             }
             case "show" -> {
                 requireHistoryId(args);
@@ -260,6 +260,14 @@ public final class Main {
                     throw new IllegalArgumentException("history export requires --output <file>");
                 System.out.println("Exported: " + service.export(args[2], Path.of(output)));
             }
+            case "compare" -> {
+                if (args.length < 4) throw new IllegalArgumentException("history compare requires <previous-id> <current-id>");
+                var previous = service.get(args[2]);
+                var current = service.get(args[3]);
+                if (previous == null || current == null) throw new IllegalArgumentException("Both saved analysis IDs must exist");
+                var comparison = new com.netsentry.history.AnalysisComparisonService().compare(previous, current);
+                System.out.println(Json.mapper().writerWithDefaultPrettyPrinter().writeValueAsString(comparison));
+            }
             default -> throw new IllegalArgumentException("Unknown history action: " + args[1]);
         }
     }
@@ -268,6 +276,8 @@ public final class Main {
         if (args.length < 3)
             throw new IllegalArgumentException("This history action requires an analysis ID");
     }
+
+    private static String display(Number value) { return value == null ? "unknown" : value.toString(); }
 
     private static long usedMemory() {
         Runtime r = Runtime.getRuntime();
@@ -287,7 +297,7 @@ public final class Main {
     private static void help() {
         System.out.println(
                 """
-                        NetSentry - local network-flow analysis and heuristic alerting
+                        NetSentry 2.0 - local network-flow analysis and heuristic alerting
                         Usage:
                           java -jar target/netsentry.jar [web [--port 8080]]
                           java -jar target/netsentry.jar analyze --input samples/normal.csv [--format json|csv] [--output reports/alerts.json]
@@ -295,7 +305,7 @@ public final class Main {
                           java -jar target/netsentry.jar rules
                           java -jar target/netsentry.jar benchmark [--sizes 1000,10000,100000]
                           java -jar target/netsentry.jar evaluate --input samples/mixed.csv --labels samples/mixed-ground-truth.csv
-                          java -jar target/netsentry.jar history list|show <id>|delete <id>|export <id> --output <file>
+                          java -jar target/netsentry.jar history list|show <id>|compare <previous-id> <current-id>|delete <id>|export <id> --output <file>
                           java -jar target/netsentry.jar version
                           java -jar target/netsentry.jar help
                         Alerts are heuristic indicators and do not prove that an attack occurred.

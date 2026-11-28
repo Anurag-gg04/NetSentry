@@ -73,6 +73,13 @@ class DetectionRulesTest {
         assertEquals(25, a.get(0).observedMetric);
     }
 
+    @Test void trafficSpikeRequiresAtLeastTwoObservedBucketsForBaseline() {
+        List<FlowRecord> onlyBucket = new ArrayList<>();
+        for (int i = 0; i < 25; i++) onlyBucket.add(flow(i, "10.0.0.1", "192.0.2.1", 443, "SUCCESS"));
+        RuleSettings settings = new RuleSettings(true, 20, 60, "MEDIUM");
+        assertTrue(new TrafficSpikeRule().detect(onlyBucket, settings, Set.of()).isEmpty());
+    }
+
     @Test void deduplicatesSameRuleSameSourceTargetBucket() {
         Alert one=new Alert("rule", "HIGH", "10.0.0.1", "192.0.2.1", "2026-10-27T10:00:10Z", "2026-10-27T10:00:00Z", "2026-10-27T10:00:10Z", 10, 8, "count", "x", List.of());
         Alert two=new Alert("rule", "HIGH", "10.0.0.1", "192.0.2.1", "2026-10-27T10:00:20Z", "2026-10-27T10:00:00Z", "2026-10-27T10:00:20Z", 12, 8, "count", "y", List.of());

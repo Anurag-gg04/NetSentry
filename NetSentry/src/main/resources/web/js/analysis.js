@@ -14,6 +14,12 @@
       document.getElementById("upload-analyze").disabled = true;
       return;
     }
+    // Clear any prior valid selection before validating the new one. Otherwise
+    // choosing an invalid replacement could leave the previous file uploadable.
+    selectedFile = null;
+    document.getElementById("selected-file").classList.add("hidden");
+    document.getElementById("drop-zone").classList.remove("hidden");
+    document.getElementById("upload-analyze").disabled = true;
     const name = file.name.toLowerCase();
     if (!(name.endsWith(".csv") || name.endsWith(".json"))) {
       showError("Choose a .csv or .json file.");

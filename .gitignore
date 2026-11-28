@@ -1,0 +1,25 @@
+# IDE and operating-system files
+.idea/
+.vscode/
+**/.idea/
+**/.vscode/
+.DS_Store
+Thumbs.db
+
+# Maven outputs and logs
+**/target/
+*.log
+
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+**/.netsentry/
+**/runtime-data/
+secrets/
+
+# Private packet captures / key material
+*.pcap
+*.pcapng
+*.pem
+*.key

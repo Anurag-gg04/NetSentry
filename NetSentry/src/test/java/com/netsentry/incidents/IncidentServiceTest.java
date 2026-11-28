@@ -26,6 +26,19 @@ class IncidentServiceTest {
         assertNull(service.get(created.id));
     }
 
+    @Test void recordsTimelineAndRequiresResolutionEvidence() throws Exception {
+        IncidentService service = new IncidentService(temp.resolve("incident-timeline"));
+        Alert alert = new Alert("Repeated Failed Connections", "HIGH", "198.51.100.2", "203.0.113.4", "2026-11-01T10:00:00Z", "2026-11-01T09:59:00Z", "2026-11-01T10:00:00Z", 8, 8, "failures", "Repeated failures", List.of());
+        Incident created = service.create(alert, "Review failed connections");
+        assertThrows(IllegalArgumentException.class, () -> service.update(created.id, "RESOLVED", null, null));
+        Incident assigned = service.update(created.id, null, "Analyst A", "Reviewed authentication logs.");
+        Incident resolved = service.update(created.id, "RESOLVED", null, null, "Confirmed expected service migration activity.");
+        assertEquals(5, resolved.timeline.size());
+        assertEquals("Analyst A", assigned.assignedTo);
+        assertEquals("Confirmed expected service migration activity.", resolved.resolutionDetails);
+        assertEquals("RESOLVED", service.get(created.id).status);
+    }
+
     @Test void rejectsUnknownStatusAndMalformedId() throws Exception {
         IncidentService service = new IncidentService(temp.resolve("incidents"));
         Alert alert = new Alert("Test", "LOW", "198.51.100.1", "192.0.2.1", "2026-10-28T10:00:00Z", "", "", 1, 1, "count", "test", List.of());

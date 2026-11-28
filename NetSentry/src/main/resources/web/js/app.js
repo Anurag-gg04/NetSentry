@@ -17,16 +17,21 @@
       reports: "Reports",
     },
     async api(url, options = {}) {
-      const response = await fetch(url, options);
+      const headers = new Headers(options.headers || {});
+      const token = sessionStorage.getItem("netsentryApiToken");
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(url, { ...options, headers });
       const type = response.headers.get("content-type") || "";
       const body = type.includes("json")
         ? await response.json()
         : await response.text();
       if (!response.ok)
         throw new Error(
-          body && body.message
-            ? body.message
-            : `Request failed (${response.status})`,
+          body && body.error && body.error.message
+            ? body.error.message
+            : body && body.message
+              ? body.message
+              : `Request failed (${response.status})`,
         );
       return body;
     },
@@ -89,6 +94,7 @@
         this.renderRules(this.rules);
       if (page === "reports" && this.renderReports)
         this.renderReports(this.result);
+      if (page === "reports" && this.loadHistory) this.loadHistory();
       if (page === "hosts" && this.renderHosts) this.renderHosts();
       if (page === "correlations" && this.renderCorrelations)
         this.renderCorrelations();
@@ -110,6 +116,7 @@
       if (this.renderCorrelations) this.renderCorrelations();
       if (this.renderAnalysisResult) this.renderAnalysisResult(result);
       if (this.renderReports) this.renderReports(result);
+      if (this.loadHistory) this.loadHistory();
     },
     async refreshFromApi() {
       const [stats, alerts] = await Promise.all([
@@ -131,6 +138,11 @@
     async init() {
       try {
         const health = await this.api("/api/health");
+        if (health.writeAuthenticationRequired && !sessionStorage.getItem("netsentryApiToken")) {
+          const supplied = window.prompt("This NetSentry server requires an API token. Enter the NETSENTRY_API_TOKEN value:");
+          if (!supplied || supplied.length < 24) throw new Error("A valid API token (at least 24 characters) is required for this server.");
+          sessionStorage.setItem("netsentryApiToken", supplied.trim());
+        }
         document.getElementById("engine-status").textContent =
           `Connected · v${health.version}`;
         document.getElementById("version-label").textContent =
@@ -141,6 +153,7 @@
         if (this.populateSamples) this.populateSamples(this.samples);
         await this.refreshFromApi();
         if (this.loadIncidents) await this.loadIncidents();
+        if (this.loadHistory) await this.loadHistory();
       } catch (error) {
         document.getElementById("engine-status").textContent =
           "API connection unavailable";

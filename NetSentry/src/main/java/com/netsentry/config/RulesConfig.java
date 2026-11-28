@@ -4,7 +4,6 @@ import com.netsentry.util.IpValidator;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 public class RulesConfig {
@@ -14,6 +13,8 @@ public class RulesConfig {
     public RuleSettings failedConnections = new RuleSettings(true, 8, 120, "HIGH");
     public RuleSettings trafficSpike = new RuleSettings(true, 20, 60, "MEDIUM");
     public RuleSettings hostSweep = new RuleSettings(true, 12, 60, "MEDIUM");
+    public BeaconingSettings periodicBeaconing = new BeaconingSettings();
+    public HighVolumeSettings highVolumeTransfer = new HighVolumeSettings();
     public int deduplicationWindowSeconds = 60;
 
     public void validate() {
@@ -23,12 +24,17 @@ public class RulesConfig {
         failedConnections.validate("failedConnections");
         trafficSpike.validate("trafficSpike");
         hostSweep.validate("hostSweep");
+        if (periodicBeaconing == null) throw new IllegalArgumentException("periodicBeaconing configuration is required");
+        if (highVolumeTransfer == null) throw new IllegalArgumentException("highVolumeTransfer configuration is required");
+        periodicBeaconing.validate();
+        highVolumeTransfer.validate();
         if (deduplicationWindowSeconds < 1 || deduplicationWindowSeconds > 86400) throw new IllegalArgumentException("deduplicationWindowSeconds must be in 1..86400");
         if (allowlist == null) allowlist = new ArrayList<>();
         Set<String> clean = new LinkedHashSet<>();
         for (String ip : allowlist) {
-            if (!IpValidator.isValid(ip)) throw new IllegalArgumentException("Invalid IP in allowlist: " + ip);
-            clean.add(ip.trim().toLowerCase(Locale.ROOT));
+            String canonical = IpValidator.canonicalize(ip);
+            if (canonical == null) throw new IllegalArgumentException("Invalid IP in allowlist: " + ip);
+            clean.add(canonical);
         }
         allowlist = new ArrayList<>(clean);
     }
