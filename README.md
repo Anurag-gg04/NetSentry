@@ -1,4 +1,4 @@
-# NetSentry 2.0
+# NetSentry 
 
 **Framework-free network-flow monitoring, heuristic detection and SOC investigation.**
 
@@ -153,6 +153,3 @@ The GitHub Actions workflow lives at `.github/workflows/ci.yml` and runs Java 17
 - Periodic or transfer alerts do not prove command-and-control or exfiltration.
 - PCAP/PCAPNG ingestion and replay are not included in this release.
 
-## KPI Partners demonstration
-
-A useful five-minute sequence is: (1) explain the flow-analysis problem, (2) show the parser → engine → rules → deduplication architecture, (3) analyze `port-scan.csv` and a periodic/volume example, (4) investigate host/alert/incident evidence, and (5) show persistent history, report comparison and automated tests. Present only functions verified on the build you are demonstrating.
